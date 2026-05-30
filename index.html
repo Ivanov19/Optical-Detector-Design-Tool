@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Optical Detector Design Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0e14;
+    --bg-elev: #0f141b;
+    --card: #131922;
+    --card-hover: #18202c;
+    --border: #1f2937;
+    --border-strong: #2d3a4d;
+    --text: #e5e9f0;
+    --text-dim: #8b95a7;
+    --text-faint: #5b6577;
+    --accent: #22d3ee;
+    --accent-dim: #0891b2;
+    --accent-glow: rgba(34, 211, 238, 0.15);
+    --amber: #fbbf24;
+    --amber-dim: #d97706;
+    --amber-glow: rgba(251, 191, 36, 0.15);
+    --rose: #fb7185;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+    --grid-line: rgba(255, 255, 255, 0.03);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  body {
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(34, 211, 238, 0.08), transparent),
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 100% 100%, 32px 32px, 32px 32px;
+    background-attachment: fixed;
+  }
+
+  .container {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 32px 24px 80px;
+  }
+
+  /* HEADER */
+  .header {
+    margin-bottom: 32px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 20px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .header-left h1 {
+    font-family: 'Instrument Serif', serif;
+    font-size: 42px;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .header-left h1 .accent {
+    color: var(--accent);
+    font-style: italic;
+  }
+  .header-left .subtitle {
+    color: var(--text-dim);
+    font-size: 13px;
+    margin-top: 8px;
+    letter-spacing: 0.02em;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 10px var(--emerald);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* LAYOUT */
+  .grid {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 24px;
+  }
+  @media (max-width: 1100px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  /* INPUT PANEL */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+  }
+  .panel-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-title::before {
+    content: '';
+    width: 4px;
+    height: 12px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  .mode-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px;
+    margin-bottom: 24px;
+    position: relative;
+  }
+  .mode-toggle button {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 10px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.2s;
+    letter-spacing: 0.05em;
+  }
+  .mode-toggle button.active {
+    background: var(--accent-glow);
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent-dim);
+  }
+  .mode-toggle button.active.apd {
+    background: var(--amber-glow);
+    color: var(--amber);
+    box-shadow: inset 0 0 0 1px var(--amber-dim);
+  }
+
+  .input-group {
+    margin-bottom: 16px;
+  }
+  .input-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .input-label .name {
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+  .input-label .symbol {
+    font-family: 'Instrument Serif', serif;
+    font-style: italic;
+    font-size: 16px;
+    color: var(--accent);
+  }
+  .input-row {
+    display: flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    transition: border-color 0.15s;
+  }
+  .input-row:focus-within {
+    border-color: var(--accent);
+  }
+  .input-row input, .input-row select {
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    padding: 9px 12px;
+    flex: 1;
+    width: 100%;
+    outline: none;
+  }
+  .input-row select {
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1L6 6L11 1' stroke='%238b95a7' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 32px;
+  }
+  .input-row select option {
+    background: var(--card);
+    color: var(--text);
+  }
+  .input-row .unit {
+    background: var(--bg-elev);
+    color: var(--text-faint);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 9px 12px;
+    border-left: 1px solid var(--border);
+    min-width: 50px;
+    text-align: center;
+  }
+  .input-row.dual { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); }
+  .input-row.dual > div { background: var(--bg); display: flex; align-items: center; }
+
+  #apd-section {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px dashed var(--border);
+  }
+  #apd-section .panel-title::before { background: var(--amber); }
+  #apd-section .input-label .symbol { color: var(--amber); }
+  #apd-section .input-row:focus-within { border-color: var(--amber); }
+
+  .preset-btns {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .preset-btn {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .preset-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* OUTPUT CARDS */
+  .output-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 900px) {
+    .output-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.2s;
+  }
+  .card:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+  }
+  .card.highlight::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+  .card.highlight-apd::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--amber);
+  }
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 10px;
+  }
+  .card-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .card-slide {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    color: var(--text-faint);
+    background: var(--bg);
+    padding: 2px 6px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+  }
+  .card-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.1;
+    margin: 4px 0;
+    letter-spacing: -0.01em;
+  }
+  .card-value .unit {
+    font-size: 13px;
+    color: var(--text-dim);
+    font-weight: 400;
+    margin-left: 4px;
+  }
+  .card-formula {
+    font-family: 'Instrument Serif', serif;
+    font-style: italic;
+    font-size: 13px;
+    color: var(--text-faint);
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+  }
+
+  /* NOISE BREAKDOWN */
+  .noise-breakdown {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .noise-row {
+    display: grid;
+    grid-template-columns: 24px 1fr auto auto;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px dashed var(--border);
+  }
+  .noise-row:last-child { border-bottom: none; }
+  .noise-color {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    margin-left: 6px;
+  }
+  .noise-name {
+    font-size: 13px;
+    color: var(--text);
+  }
+  .noise-name .desc {
+    color: var(--text-faint);
+    font-size: 11px;
+    margin-left: 6px;
+  }
+  .noise-bar-container {
+    width: 120px;
+    height: 6px;
+    background: var(--bg);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .noise-bar {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.4s ease;
+  }
+  .noise-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    min-width: 80px;
+    text-align: right;
+  }
+  .noise-percent {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-faint);
+    min-width: 50px;
+    text-align: right;
+  }
+
+  /* CHARTS */
+  .chart-container {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .chart-title {
+    font-family: 'Instrument Serif', serif;
+    font-size: 20px;
+    color: var(--text);
+  }
+  .chart-subtitle {
+    font-size: 11px;
+    color: var(--text-faint);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .chart-wrap { position: relative; height: 280px; }
+  .chart-wrap.large { height: 320px; }
+
+  /* INSIGHT BANNER */
+  .insight {
+    background: linear-gradient(135deg, var(--card), var(--bg-elev));
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .insight.apd { border-left-color: var(--amber); }
+  .insight .icon {
+    width: 24px; height: 24px;
+    flex-shrink: 0;
+    color: var(--accent);
+  }
+  .insight.apd .icon { color: var(--amber); }
+  .insight b { color: var(--accent); font-weight: 600; }
+  .insight.apd b { color: var(--amber); }
+  .insight .regime {
+    margin-left: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 4px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-dim);
+  }
+
+  /* COMPARISON ROW */
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 900px) { .compare-grid { grid-template-columns: 1fr; } }
+
+  /* FOOTER */
+  .footer {
+    margin-top: 40px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-faint);
+    letter-spacing: 0.05em;
+  }
+  .footer a { color: var(--accent); text-decoration: none; }
+  .footer a:hover { text-decoration: underline; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+
+  /* TOOLTIPS */
+  [data-tip] { position: relative; cursor: help; }
+  [data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--bg-elev);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+    border: 1px solid var(--border);
+    z-index: 100;
+    font-family: 'Inter', sans-serif;
+    font-weight: 400;
+    font-style: normal;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-left">
+      <h1>Optical Detector <span class="accent">Design Tool</span></h1>
+      <div class="subtitle">PIN &amp; APD photodiode analysis · SNR · NEP · Noise budget · EEE-4143 OFCSN</div>
+    </div>
+    <div class="header-right">
+      <span class="status-dot"></span>
+      <span>LIVE CALCULATION</span>
+    </div>
+  </header>
+
+  <div class="grid">
+
+    <!-- LEFT: INPUTS -->
+    <div class="panel">
+      <div class="panel-title">Detector Configuration</div>
+
+      <!-- Mode Toggle -->
+      <div class="mode-toggle">
+        <button id="mode-pin" class="active" data-mode="PIN">PIN</button>
+        <button id="mode-apd" data-mode="APD">APD</button>
+      </div>
+
+      <!-- Material -->
+      <div class="input-group">
+        <div class="input-label">
+          <span class="name" data-tip="Auto-fills bandgap & dark currents">Material</span>
+          <span class="symbol">E<sub style="font-size:11px">g</sub></span>
+        </div>
+        <div class="input-row">
+          <select id="material">
+            <option value="Si">Silicon (Si)</option>
+            <option value="GaAs">GaAs</option>
+            <option value="InGaAs" selected>InGaAs</option>
+            <option value="Ge">Germanium (Ge)</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="input-group">
+        <div class="input-label">
+          <span class="name">Bandgap Energy</span>
+          <span class="symbol">E<sub style="font-size:11px">g</sub></span>
+        </div>
+        <div class="input-row">
+          <input type="number" id="Eg" value="0.75" step="0.01" min="0.1" max="5"/>
+          <span class="unit">eV</span>
+        </div>
+      </div>
+
+      <!-- Wavelength -->
+      <div class="input-group">
+        <div class="input-label">
+          <span class="name">Wavelength</span>
+          <span class="symbol">λ</span>
+        </div>
+        <div class="input-row">
+          <input type="number" id="lambda" value="1300" step="10" min="200" max="3000"/>
+          <span class="unit">nm</span>
+        </div>
+      </div>
+
+      <!-- Optical Power -->
+      <div class="input-group">
+        <div class="input-label">
+          <span class="name">Optical Power</span>
+          <span class="symbol">P<sub style="font-size:11px">in</sub></span>
+        </div>
+        <div class="input-row">
+          <input type="number" id="Pin" value="300" step="10" min="0.001"/>
+          <span class="unit">nW</span>
+        </div>
+      </div>
+
+      <!-- Quantum Efficiency -->
+      <div class="input-group">
+        <div class="input-label">
+          <span class="name">Quantum Efficiency</span>
+          <span class="symbol">η</span>
+        </div>
+        <div class="input-row">
+          <input type="number" id="eta" value="0.9" step="0.01" min="0" max="1"/>
+          <span class="unit">0-1</span>
+        </div>
+      </div>
+
+      <!-- Temperature -->
+      <div class="input-group">
+        <div class="input-label">
+          <span class="name">Temperature</span>
+          <span class="symbol">T</span>
+        </div>
+        <div class="input-row">
+          <input type="number" id="T" value="293" step="1" min="1"/>
+          <span class="unit">K</span>
+        </div>
+      </div>
+
+      <!-- Load Resistance -->
+      <div class="input-group">
+        <div class="input-label">
+          <span class="name">Load Resistance</span>
+          <span class="symbol">R<sub style="font-size:11px">L</sub></span>
+        </div>
+        <div class="input-row">
+          <input type="number" id="RL" value="1000" step="100" min="1"/>
+          <span class="unit">Ω</span>
+        </div>
+      </div>
+
+      <!-- Bandwidth -->
+      <div class="input-group">
+        <div class="input-label">
+          <span class="name">Bandwidth</span>
+          <span class="symbol">B</span>
+        </div>
+        <div class="input-row">
+          <input type="number" id="B" value="20" step="1" min="0.001"/>
+          <span class="unit">MHz</span>
+        </div>
+      </div>
+
+      <!-- Dark Current -->
+      <div class="input-group">
+        <div class="input-label">
+          <span class="name">Bulk Dark Current</span>
+          <span class="symbol">I<sub style="font-size:11px">D</sub></span>
+        </div>
+        <div class="input-row">
+          <input type="number" id="ID" value="4" step="0.1" min="0"/>
+          <span class="unit">nA</span>
+        </div>
+      </div>
+
+      <!-- Surface Leakage -->
+      <div class="input-group">
+        <div class="input-label">
+          <span class="name">Surface Leakage</span>
+          <span class="symbol">I<sub style="font-size:11px">L</sub></span>
+        </div>
+        <div class="input-row">
+          <input type="number" id="IL" value="2" step="0.1" min="0"/>
+          <span class="unit">nA</span>
+        </div>
+      </div>
+
+      <!-- APD-only Section -->
+      <div id="apd-section" style="display:none">
+        <div class="panel-title">APD Parameters</div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span class="name">Multiplication Factor</span>
+            <span class="symbol">M</span>
+          </div>
+          <div class="input-row">
+            <input type="number" id="M" value="10" step="1" min="1" max="1000"/>
+            <span class="unit">×</span>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span class="name" data-tip="Material parameter. Si≈0.3, InGaAs≈0.7, Ge≈1">Ionization Exponent</span>
+            <span class="symbol">x</span>
+          </div>
+          <div class="input-row">
+            <input type="number" id="x" value="0.3" step="0.05" min="0" max="1"/>
+            <span class="unit">0-1</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Example presets -->
+      <div style="margin-top:24px; padding-top:20px; border-top:1px solid var(--border);">
+        <div class="panel-title">Quick Presets</div>
+        <div class="preset-btns">
+          <button class="preset-btn" data-preset="textbook">Slide 29 example</button>
+          <button class="preset-btn" data-preset="apdbook">Slide 36 APD</button>
+          <button class="preset-btn" data-preset="lowlight">Low-light receiver</button>
+          <button class="preset-btn" data-preset="reset">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: OUTPUTS -->
+    <div>
+
+      <!-- Insight Banner -->
+      <div id="insight" class="insight">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span id="insight-text">Operating conditions look nominal.</span>
+        <span class="regime" id="regime-tag">—</span>
+      </div>
+
+      <!-- Output Cards -->
+      <div class="output-grid">
+        <div class="card highlight">
+          <div class="card-header">
+            <span class="card-label">Cutoff λ</span>
+            <span class="card-slide">slide 7</span>
+          </div>
+          <div class="card-value" id="out-lambda-c">— <span class="unit">nm</span></div>
+          <div class="card-formula">λ<sub>c</sub> = 1.24 / E<sub>g</sub></div>
+        </div>
+
+        <div class="card highlight">
+          <div class="card-header">
+            <span class="card-label">Responsivity</span>
+            <span class="card-slide">slide 9</span>
+          </div>
+          <div class="card-value" id="out-R">— <span class="unit">A/W</span></div>
+          <div class="card-formula">R = ηeλ / hc</div>
+        </div>
+
+        <div class="card highlight">
+          <div class="card-header">
+            <span class="card-label">Photocurrent</span>
+            <span class="card-slide">slide 9</span>
+          </div>
+          <div class="card-value" id="out-Ip">— <span class="unit">A</span></div>
+          <div class="card-formula">I<sub>p</sub> = R · P<sub>in</sub></div>
+        </div>
+
+        <div class="card highlight" id="snr-card">
+          <div class="card-header">
+            <span class="card-label">SNR</span>
+            <span class="card-slide">slide 28</span>
+          </div>
+          <div class="card-value" id="out-SNR">— <span class="unit">dB</span></div>
+          <div class="card-formula">I<sub>p</sub>² / Σ(noise²)</div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-label">NEP</span>
+            <span class="card-slide">slide 32</span>
+          </div>
+          <div class="card-value" id="out-NEP">— <span class="unit">W/√Hz</span></div>
+          <div class="card-formula">√(4k<sub>B</sub>T/R<sub>L</sub>) / R</div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-label">Total RMS Noise</span>
+            <span class="card-slide">slide 27</span>
+          </div>
+          <div class="card-value" id="out-noise-total">— <span class="unit">A</span></div>
+          <div class="card-formula">√Σ(i²<sub>k</sub>)</div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-label">Photon Rate</span>
+            <span class="card-slide">slide 9</span>
+          </div>
+          <div class="card-value" id="out-rp">— <span class="unit">/s</span></div>
+          <div class="card-formula">r<sub>p</sub> = P<sub>in</sub> / hν</div>
+        </div>
+
+        <div class="card" id="card-apd-1" style="display:none">
+          <div class="card-header">
+            <span class="card-label" style="color:var(--amber)">APD R</span>
+            <span class="card-slide">slide 20</span>
+          </div>
+          <div class="card-value" id="out-R-apd">— <span class="unit">A/W</span></div>
+          <div class="card-formula">R<sub>APD</sub> = M · R</div>
+        </div>
+
+        <div class="card highlight-apd" id="card-apd-2" style="display:none">
+          <div class="card-header">
+            <span class="card-label" style="color:var(--amber)">APD SNR</span>
+            <span class="card-slide">slide 28</span>
+          </div>
+          <div class="card-value" id="out-SNR-apd">— <span class="unit">dB</span></div>
+          <div class="card-formula">(I<sub>p</sub>M)² / Σ(noise²)</div>
+        </div>
+
+        <div class="card highlight-apd" id="card-apd-3" style="display:none">
+          <div class="card-header">
+            <span class="card-label" style="color:var(--amber)">Optimum M</span>
+            <span class="card-slide">slide 35</span>
+          </div>
+          <div class="card-value" id="out-Mopt">— <span class="unit">×</span></div>
+          <div class="card-formula">[4k<sub>B</sub>T/R<sub>L</sub> / ex(I<sub>p</sub>+I<sub>D</sub>)]<sup>1/(x+2)</sup></div>
+        </div>
+
+        <div class="card" id="card-apd-4" style="display:none">
+          <div class="card-header">
+            <span class="card-label" style="color:var(--amber)">Noise Figure</span>
+            <span class="card-slide">slide 25</span>
+          </div>
+          <div class="card-value" id="out-FM">— <span class="unit">×</span></div>
+          <div class="card-formula">F(M) = M<sup>x</sup></div>
+        </div>
+
+        <div class="card" id="card-apd-5" style="display:none">
+          <div class="card-header">
+            <span class="card-label" style="color:var(--amber)">APD Gain (dB)</span>
+            <span class="card-slide">slide 37</span>
+          </div>
+          <div class="card-value" id="out-apd-gain">— <span class="unit">dB</span></div>
+          <div class="card-formula">SNR<sub>APD</sub> − SNR<sub>PIN</sub></div>
+        </div>
+      </div>
+
+      <!-- Noise Breakdown -->
+      <div class="noise-breakdown">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Noise Budget Breakdown</div>
+            <div class="chart-subtitle">RMS contribution by source · slide 22–27</div>
+          </div>
+        </div>
+        <div id="noise-rows"></div>
+      </div>
+
+      <!-- Charts -->
+      <div class="compare-grid">
+        <div class="chart-container">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Responsivity vs Wavelength</div>
+              <div class="chart-subtitle">Ideal vs typical · cutoff at λ<sub>c</sub></div>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-resp"></canvas></div>
+        </div>
+
+        <div class="chart-container">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Noise Composition</div>
+              <div class="chart-subtitle">Mean-square share by source</div>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-pie"></canvas></div>
+        </div>
+      </div>
+
+      <div class="chart-container">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">SNR vs Optical Power — PIN vs APD</div>
+            <div class="chart-subtitle">log-scale sweep · current settings</div>
+          </div>
+        </div>
+        <div class="chart-wrap large"><canvas id="chart-snr"></canvas></div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="footer">
+    EEE-4143 · OFCSN · TOPIC 04 — OPTICAL DETECTORS · Built for studying & exploration ·
+    <a href="https://github.com" target="_blank">View on GitHub</a>
+  </div>
+</div>
+
+<script>
+// ========= CONSTANTS =========
+const h  = 6.626e-34;
+const c  = 2.998e8;
+const e  = 1.602e-19;
+const kB = 1.38e-23;
+
+// ========= MATERIAL PRESETS =========
+const MATERIALS = {
+  Si:     { Eg: 1.12, ID: 1,   IL: 0.5, x: 0.3 },
+  GaAs:   { Eg: 1.43, ID: 2,   IL: 1,   x: 0.5 },
+  InGaAs: { Eg: 0.75, ID: 4,   IL: 2,   x: 0.7 },
+  Ge:     { Eg: 0.67, ID: 50,  IL: 10,  x: 1.0 }
+};
+
+// ========= STATE =========
+let mode = 'PIN';
+let charts = {};
+
+// ========= HELPERS =========
+function readInputs() {
+  return {
+    Eg:     parseFloat(document.getElementById('Eg').value),
+    lambda: parseFloat(document.getElementById('lambda').value) * 1e-9,   // m
+    Pin:    parseFloat(document.getElementById('Pin').value) * 1e-9,      // W
+    eta:    parseFloat(document.getElementById('eta').value),
+    T:      parseFloat(document.getElementById('T').value),
+    RL:     parseFloat(document.getElementById('RL').value),
+    B:      parseFloat(document.getElementById('B').value) * 1e6,         // Hz
+    ID:     parseFloat(document.getElementById('ID').value) * 1e-9,       // A
+    IL:     parseFloat(document.getElementById('IL').value) * 1e-9,       // A
+    M:      parseFloat(document.getElementById('M').value),
+    x:      parseFloat(document.getElementById('x').value),
+    mode
+  };
+}
+
+// Smart unit formatting
+function fmtSI(v, unit, precision = 3) {
+  if (!isFinite(v) || isNaN(v)) return '—';
+  if (v === 0) return '0 ' + unit;
+  const abs = Math.abs(v);
+  const prefixes = [
+    {f: 1e12, s:'T'}, {f: 1e9, s:'G'}, {f: 1e6, s:'M'}, {f: 1e3, s:'k'},
+    {f: 1, s:''}, {f: 1e-3, s:'m'}, {f: 1e-6, s:'μ'}, {f: 1e-9, s:'n'},
+    {f: 1e-12, s:'p'}, {f: 1e-15, s:'f'}, {f: 1e-18, s:'a'}
+  ];
+  for (const p of prefixes) {
+    if (abs >= p.f) {
+      const val = v / p.f;
+      const prec = val >= 100 ? 0 : (val >= 10 ? 1 : (val >= 1 ? 2 : 3));
+      return val.toFixed(prec) + ' ' + p.s + unit;
+    }
+  }
+  return v.toExponential(2) + ' ' + unit;
+}
+
+function fmt(v, prec = 3) {
+  if (!isFinite(v) || isNaN(v)) return '—';
+  if (Math.abs(v) >= 1000 || (Math.abs(v) < 0.01 && v !== 0))
+    return v.toExponential(prec - 1);
+  return v.toPrecision(prec);
+}
+
+// ========= CALCULATIONS =========
+
+function computeAll(inp) {
+  // Cutoff (slide 7)
+  const lambda_c_um = 1.24 / inp.Eg;
+  const lambda_c_m = lambda_c_um * 1e-6;
+
+  // Responsivity (slide 9)
+  const R = (inp.eta * e * inp.lambda) / (h * c);
+
+  // Primary photocurrent (slide 9)
+  const Ip = R * inp.Pin;
+
+  // Photon rate
+  const rp = inp.Pin / (h * c / inp.lambda);
+
+  // ===== NOISE (PIN baseline, M=1, F=1) =====
+  const i2_shot     = 2 * e * Ip * inp.B;
+  const i2_bulkDark = 2 * e * inp.ID * inp.B;
+  const i2_surfDark = 2 * e * inp.IL * inp.B;
+  const i2_thermal  = 4 * kB * inp.T * inp.B / inp.RL;
+
+  const total_n2 = i2_shot + i2_bulkDark + i2_surfDark + i2_thermal;
+  const SNR_pin = (Ip * Ip) / total_n2;
+  const SNR_pin_dB = 10 * Math.log10(SNR_pin);
+
+  // NEP — thermal noise limited (slide 32)
+  const NEP = Math.sqrt(4 * kB * inp.T / inp.RL) / R;
+
+  // ===== APD =====
+  const M = inp.M;
+  const FM = Math.pow(M, inp.x);
+
+  const i2_shot_apd     = 2 * e * Ip * inp.B * M * M * FM;
+  const i2_bulkDark_apd = 2 * e * inp.ID * inp.B * M * M * FM;
+  const i2_surfDark_apd = 2 * e * inp.IL * inp.B; // no gain
+  const i2_thermal_apd  = i2_thermal;
+
+  const total_n2_apd = i2_shot_apd + i2_bulkDark_apd + i2_surfDark_apd + i2_thermal_apd;
+  const SNR_apd = (Ip * M) * (Ip * M) / total_n2_apd;
+  const SNR_apd_dB = 10 * Math.log10(SNR_apd);
+
+  const R_apd = M * R;
+
+  // Optimum M (slide 35)
+  const M_opt = Math.pow(
+    (2 * e * inp.IL + 4 * kB * inp.T / inp.RL) /
+    (e * inp.x * (Ip + inp.ID)),
+    1 / (inp.x + 2)
+  );
+
+  // Regime detection
+  const isShotLimited = i2_shot > i2_thermal && i2_shot > i2_bulkDark + i2_surfDark;
+  const isThermalLimited = i2_thermal > i2_shot + i2_bulkDark + i2_surfDark;
+  let regime = 'mixed';
+  if (isShotLimited) regime = 'shot/quantum limited';
+  else if (isThermalLimited) regime = 'thermal-noise limited';
+
+  // Above cutoff warning
+  const aboveCutoff = inp.lambda > lambda_c_m;
+
+  return {
+    lambda_c_um, lambda_c_m, R, Ip, rp,
+    noise: {
+      i_shot:     Math.sqrt(i2_shot),
+      i_bulkDark: Math.sqrt(i2_bulkDark),
+      i_surfDark: Math.sqrt(i2_surfDark),
+      i_thermal:  Math.sqrt(i2_thermal),
+      i2_shot, i2_bulkDark, i2_surfDark, i2_thermal,
+      total_n2,
+      total_rms: Math.sqrt(total_n2)
+    },
+    SNR_pin, SNR_pin_dB, NEP,
+    apd: {
+      FM, R_apd, SNR_apd, SNR_apd_dB, M_opt,
+      gain_dB: SNR_apd_dB - SNR_pin_dB,
+      i_shot:     Math.sqrt(i2_shot_apd),
+      i_bulkDark: Math.sqrt(i2_bulkDark_apd),
+      i_surfDark: Math.sqrt(i2_surfDark_apd),
+      i_thermal:  Math.sqrt(i2_thermal_apd),
+      i2_shot: i2_shot_apd,
+      i2_bulkDark: i2_bulkDark_apd,
+      i2_surfDark: i2_surfDark_apd,
+      i2_thermal: i2_thermal_apd,
+      total_n2: total_n2_apd,
+      total_rms: Math.sqrt(total_n2_apd)
+    },
+    regime, aboveCutoff
+  };
+}
+
+// ========= UI UPDATE =========
+function updateCards(r, inp) {
+  document.getElementById('out-lambda-c').innerHTML = fmtSI(r.lambda_c_m, 'm');
+  document.getElementById('out-R').innerHTML = fmt(r.R) + ' <span class="unit">A/W</span>';
+  document.getElementById('out-Ip').innerHTML = fmtSI(r.Ip, 'A');
+  document.getElementById('out-NEP').innerHTML = fmtSI(r.NEP, 'W/√Hz');
+  document.getElementById('out-rp').innerHTML = fmtSI(r.rp, '/s');
+
+  if (mode === 'PIN') {
+    document.getElementById('out-SNR').innerHTML = fmt(r.SNR_pin_dB, 4) + ' <span class="unit">dB</span>';
+    document.getElementById('out-noise-total').innerHTML = fmtSI(r.noise.total_rms, 'A');
+  } else {
+    document.getElementById('out-SNR').innerHTML = fmt(r.SNR_pin_dB, 4) + ' <span class="unit">dB</span>';
+    document.getElementById('out-noise-total').innerHTML = fmtSI(r.apd.total_rms, 'A');
+
+    document.getElementById('out-R-apd').innerHTML = fmt(r.apd.R_apd) + ' <span class="unit">A/W</span>';
+    document.getElementById('out-SNR-apd').innerHTML = fmt(r.apd.SNR_apd_dB, 4) + ' <span class="unit">dB</span>';
+    document.getElementById('out-Mopt').innerHTML = fmt(r.apd.M_opt) + ' <span class="unit">×</span>';
+    document.getElementById('out-FM').innerHTML = fmt(r.apd.FM) + ' <span class="unit">×</span>';
+    const gainDb = r.apd.gain_dB;
+    document.getElementById('out-apd-gain').innerHTML =
+      (gainDb >= 0 ? '+' : '') + fmt(gainDb, 3) + ' <span class="unit">dB</span>';
+  }
+}
+
+function updateInsight(r, inp) {
+  const banner = document.getElementById('insight');
+  const text = document.getElementById('insight-text');
+  const tag = document.getElementById('regime-tag');
+
+  banner.classList.toggle('apd', mode === 'APD');
+
+  if (r.aboveCutoff) {
+    text.innerHTML = `<b>Above cutoff:</b> λ = ${(inp.lambda * 1e9).toFixed(0)} nm exceeds λ<sub>c</sub> = ${(r.lambda_c_m * 1e9).toFixed(0)} nm. Photons lack energy to excite electrons across the bandgap — responsivity drops sharply.`;
+    tag.textContent = 'BELOW BANDGAP';
+    return;
+  }
+
+  if (mode === 'APD') {
+    const gain = r.apd.gain_dB;
+    const opt = r.apd.M_opt;
+    const cur = inp.M;
+    if (gain < 0) {
+      text.innerHTML = `<b>APD hurting:</b> at M = ${cur.toFixed(1)}, excess noise dominates. Try M ≈ ${opt.toFixed(1)} for maximum SNR.`;
+    } else if (Math.abs(cur - opt) / opt < 0.15) {
+      text.innerHTML = `<b>Near optimum:</b> M = ${cur.toFixed(1)} ≈ M<sub>opt</sub> = ${opt.toFixed(1)}. APD improves SNR by ${gain.toFixed(1)} dB over PIN.`;
+    } else {
+      text.innerHTML = `<b>APD gain:</b> +${gain.toFixed(1)} dB over PIN. Tune M toward M<sub>opt</sub> = ${opt.toFixed(1)} for further improvement.`;
+    }
+    tag.textContent = r.regime.toUpperCase();
+  } else {
+    text.innerHTML = `Receiver is <b>${r.regime}</b>. SNR = ${r.SNR_pin_dB.toFixed(1)} dB at P<sub>in</sub> = ${(inp.Pin * 1e9).toFixed(0)} nW.`;
+    tag.textContent = r.regime.toUpperCase();
+  }
+}
+
+function updateNoiseRows(r) {
+  const rows = document.getElementById('noise-rows');
+  const noise = mode === 'APD' ? r.apd : r.noise;
+  const total = mode === 'APD' ? r.apd.total_n2 : r.noise.total_n2;
+
+  const sources = [
+    { name: 'Shot Noise',     desc: 'quantum fluctuation (slide 25)',     color: 'var(--accent)',   i: noise.i_shot,     i2: mode==='APD'?noise.i2_shot:r.noise.i2_shot },
+    { name: 'Bulk Dark',      desc: 'thermal generation (slide 26)',      color: 'var(--violet)',   i: noise.i_bulkDark, i2: mode==='APD'?noise.i2_bulkDark:r.noise.i2_bulkDark },
+    { name: 'Surface Dark',   desc: 'leakage current (slide 26)',         color: 'var(--rose)',     i: noise.i_surfDark, i2: mode==='APD'?noise.i2_surfDark:r.noise.i2_surfDark },
+    { name: 'Thermal (Johnson)', desc: 'load resistor (slide 27)',        color: 'var(--amber)',    i: noise.i_thermal,  i2: mode==='APD'?noise.i2_thermal:r.noise.i2_thermal }
+  ];
+
+  rows.innerHTML = sources.map(s => {
+    const pct = (s.i2 / total) * 100;
+    return `
+      <div class="noise-row">
+        <div class="noise-color" style="background:${s.color}"></div>
+        <div class="noise-name">${s.name} <span class="desc">${s.desc}</span></div>
+        <div class="noise-bar-container"><div class="noise-bar" style="width:${pct.toFixed(1)}%; background:${s.color}"></div></div>
+        <div class="noise-value">${fmtSI(s.i, 'A')}</div>
+        <div class="noise-percent">${pct.toFixed(1)}%</div>
+      </div>`;
+  }).join('');
+}
+
+// ========= CHARTS =========
+const chartGlobals = {
+  color: { primary: '#22d3ee', amber: '#fbbf24', text: '#8b95a7', grid: 'rgba(255,255,255,0.05)' },
+  font: { family: 'JetBrains Mono, monospace', size: 10 }
+};
+
+Chart.defaults.color = chartGlobals.color.text;
+Chart.defaults.font = chartGlobals.font;
+Chart.defaults.borderColor = chartGlobals.color.grid;
+
+function initCharts() {
+  // RESPONSIVITY CHART
+  const respCtx = document.getElementById('chart-resp').getContext('2d');
+  charts.resp = new Chart(respCtx, {
+    type: 'line',
+    data: {
+      datasets: [
+        { label: 'Ideal η', data: [], borderColor: '#22d3ee', borderWidth: 2, pointRadius: 0, tension: 0.1 },
+        { label: 'Typical (η·0.6)', data: [], borderColor: '#a78bfa', borderWidth: 2, pointRadius: 0, borderDash: [5,3], tension: 0.1 },
+        { label: 'Current λ', data: [], borderColor: '#fbbf24', borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, showLine: false }
+      ]
+    },
+    options: chartOpts('Wavelength (nm)', 'R (A/W)', true)
+  });
+
+  // NOISE PIE
+  const pieCtx = document.getElementById('chart-pie').getContext('2d');
+  charts.pie = new Chart(pieCtx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Shot', 'Bulk Dark', 'Surface Dark', 'Thermal'],
+      datasets: [{
+        data: [1,1,1,1],
+        backgroundColor: ['#22d3ee', '#a78bfa', '#fb7185', '#fbbf24'],
+        borderColor: '#131922',
+        borderWidth: 3,
+        hoverOffset: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: {
+        legend: { position: 'right', labels: { padding: 14, font: { family: 'Inter', size: 12 } } },
+        tooltip: {
+          backgroundColor: '#0f141b',
+          borderColor: '#2d3a4d',
+          borderWidth: 1,
+          padding: 10,
+          callbacks: {
+            label: (ctx) => {
+              const total = ctx.dataset.data.reduce((a,b)=>a+b, 0);
+              return ` ${ctx.label}: ${((ctx.raw/total)*100).toFixed(1)}%`;
+            }
+          }
+        }
+      }
+    }
+  });
+
+  // SNR vs POWER
+  const snrCtx = document.getElementById('chart-snr').getContext('2d');
+  charts.snr = new Chart(snrCtx, {
+    type: 'line',
+    data: {
+      datasets: [
+        { label: 'PIN', data: [], borderColor: '#22d3ee', borderWidth: 2.5, pointRadius: 0, tension: 0.1 },
+        { label: 'APD', data: [], borderColor: '#fbbf24', borderWidth: 2.5, pointRadius: 0, tension: 0.1 },
+        { label: 'Current P', data: [], borderColor: '#34d399', borderWidth: 2, pointRadius: 5, pointHoverRadius: 7, showLine: false }
+      ]
+    },
+    options: chartOpts('Optical Power (W)', 'SNR (dB)', false, true)
+  });
+}
+
+function chartOpts(xLabel, yLabel, linearX, logX) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'nearest', axis: 'x', intersect: false },
+    plugins: {
+      legend: {
+        position: 'top',
+        labels: { padding: 12, boxWidth: 18, boxHeight: 3, font: { family: 'Inter', size: 12 } }
+      },
+      tooltip: {
+        backgroundColor: '#0f141b',
+        borderColor: '#2d3a4d',
+        borderWidth: 1,
+        padding: 10,
+        titleFont: { family: 'JetBrains Mono', size: 11 },
+        bodyFont: { family: 'JetBrains Mono', size: 11 },
+        callbacks: {
+          title: (items) => {
+            const x = items[0].parsed.x;
+            if (logX) return 'P = ' + fmtSI(x, 'W');
+            return xLabel + ': ' + (typeof x === 'number' ? x.toFixed(0) : x);
+          },
+          label: (ctx) => ' ' + ctx.dataset.label + ': ' + ctx.parsed.y.toFixed(2) + ' ' + (yLabel.includes('A/W') ? 'A/W' : 'dB')
+        }
+      }
+    },
+    scales: {
+      x: {
+        type: logX ? 'logarithmic' : 'linear',
+        title: { display: true, text: xLabel, color: '#5b6577', font: { family: 'JetBrains Mono', size: 11 } },
+        ticks: {
+          color: '#5b6577',
+          font: { family: 'JetBrains Mono', size: 10 },
+          callback: logX ? (v) => fmtSI(v, '') : undefined
+        },
+        grid: { color: 'rgba(255,255,255,0.04)' }
+      },
+      y: {
+        title: { display: true, text: yLabel, color: '#5b6577', font: { family: 'JetBrains Mono', size: 11 } },
+        ticks: { color: '#5b6577', font: { family: 'JetBrains Mono', size: 10 } },
+        grid: { color: 'rgba(255,255,255,0.04)' }
+      }
+    }
+  };
+}
+
+function updateRespChart(r, inp) {
+  const lambda_c_nm = r.lambda_c_um * 1000;
+  const ideal = [];
+  const typical = [];
+  const ideal_max = inp.eta;
+  for (let nm = 200; nm <= Math.min(lambda_c_nm * 1.1, 3000); nm += 20) {
+    if (nm <= lambda_c_nm) {
+      const R_val = (ideal_max * e * nm * 1e-9) / (h * c);
+      ideal.push({ x: nm, y: R_val });
+      typical.push({ x: nm, y: R_val * (1 - 0.4 * Math.pow(nm / lambda_c_nm, 4)) });
+    } else {
+      ideal.push({ x: nm, y: 0 });
+      typical.push({ x: nm, y: 0 });
+    }
+  }
+  charts.resp.data.datasets[0].data = ideal;
+  charts.resp.data.datasets[1].data = typical;
+  charts.resp.data.datasets[2].data = [{ x: inp.lambda * 1e9, y: r.R }];
+  charts.resp.update('none');
+}
+
+function updatePieChart(r) {
+  const noise = mode === 'APD' ? r.apd : r.noise;
+  const data = [
+    mode==='APD' ? noise.i2_shot     : r.noise.i2_shot,
+    mode==='APD' ? noise.i2_bulkDark : r.noise.i2_bulkDark,
+    mode==='APD' ? noise.i2_surfDark : r.noise.i2_surfDark,
+    mode==='APD' ? noise.i2_thermal  : r.noise.i2_thermal
+  ];
+  charts.pie.data.datasets[0].data = data;
+  charts.pie.update('none');
+}
+
+function updateSnrChart(inp) {
+  const pinData = [];
+  const apdData = [];
+  // Sweep power from 0.01 nW to 100 μW (1e-11 to 1e-4 W)
+  for (let lp = -11; lp <= -3; lp += 0.1) {
+    const P = Math.pow(10, lp);
+    const sweepInp = { ...inp, Pin: P };
+    const r = computeAll(sweepInp);
+    pinData.push({ x: P, y: r.SNR_pin_dB });
+    apdData.push({ x: P, y: r.apd.SNR_apd_dB });
+  }
+  charts.snr.data.datasets[0].data = pinData;
+  charts.snr.data.datasets[1].data = apdData;
+  // Current operating point
+  const r_cur = computeAll(inp);
+  const y_cur = mode === 'APD' ? r_cur.apd.SNR_apd_dB : r_cur.SNR_pin_dB;
+  charts.snr.data.datasets[2].data = [{ x: inp.Pin, y: y_cur }];
+  charts.snr.update('none');
+}
+
+// ========= MAIN UPDATE =========
+function update() {
+  const inp = readInputs();
+  const r = computeAll(inp);
+
+  updateCards(r, inp);
+  updateInsight(r, inp);
+  updateNoiseRows(r);
+  updateRespChart(r, inp);
+  updatePieChart(r);
+  updateSnrChart(inp);
+}
+
+// ========= EVENT WIRING =========
+function wireUp() {
+  document.querySelectorAll('input, select').forEach(el => {
+    el.addEventListener('input', update);
+  });
+
+  // Material auto-fill
+  document.getElementById('material').addEventListener('change', (ev) => {
+    const m = ev.target.value;
+    if (MATERIALS[m]) {
+      document.getElementById('Eg').value = MATERIALS[m].Eg;
+      document.getElementById('ID').value = MATERIALS[m].ID;
+      document.getElementById('IL').value = MATERIALS[m].IL;
+      document.getElementById('x').value = MATERIALS[m].x;
+      update();
+    }
+  });
+
+  // Mode toggle
+  document.querySelectorAll('.mode-toggle button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      mode = btn.dataset.mode;
+      document.querySelectorAll('.mode-toggle button').forEach(b => {
+        b.classList.remove('active', 'apd');
+        if (b.dataset.mode === mode) {
+          b.classList.add('active');
+          if (mode === 'APD') b.classList.add('apd');
+        }
+      });
+      const apdSection = document.getElementById('apd-section');
+      apdSection.style.display = mode === 'APD' ? 'block' : 'none';
+      ['card-apd-1','card-apd-2','card-apd-3','card-apd-4','card-apd-5'].forEach(id => {
+        document.getElementById(id).style.display = mode === 'APD' ? 'block' : 'none';
+      });
+      // adjust SNR card title
+      const snrCard = document.getElementById('snr-card');
+      snrCard.classList.toggle('highlight', mode === 'PIN');
+      snrCard.classList.toggle('highlight-apd', false);
+      update();
+    });
+  });
+
+  // Presets
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+  });
+}
+
+function applyPreset(name) {
+  const presets = {
+    textbook: { // Slide 29 — InGaAs at 1300 nm
+      material: 'InGaAs', Eg: 0.75, lambda: 1300, Pin: 300, eta: 0.9,
+      T: 293, RL: 1000, B: 20, ID: 4, IL: 2, M: 1, x: 0.7, mode: 'PIN'
+    },
+    apdbook: { // Slide 36 — Si APD 900 nm
+      material: 'Si', Eg: 1.12, lambda: 900, Pin: 100, eta: 0.65,
+      T: 300, RL: 1000, B: 100, ID: 0.001, IL: 0.001, M: 10, x: 0.3, mode: 'APD'
+    },
+    lowlight: { // Low-power weak signal
+      material: 'InGaAs', Eg: 0.75, lambda: 1550, Pin: 5, eta: 0.85,
+      T: 293, RL: 50000, B: 1, ID: 2, IL: 1, M: 50, x: 0.7, mode: 'APD'
+    },
+    reset: {
+      material: 'InGaAs', Eg: 0.75, lambda: 1300, Pin: 300, eta: 0.9,
+      T: 293, RL: 1000, B: 20, ID: 4, IL: 2, M: 10, x: 0.7, mode: 'PIN'
+    }
+  };
+  const p = presets[name];
+  if (!p) return;
+  document.getElementById('material').value = p.material;
+  document.getElementById('Eg').value = p.Eg;
+  document.getElementById('lambda').value = p.lambda;
+  document.getElementById('Pin').value = p.Pin;
+  document.getElementById('eta').value = p.eta;
+  document.getElementById('T').value = p.T;
+  document.getElementById('RL').value = p.RL;
+  document.getElementById('B').value = p.B;
+  document.getElementById('ID').value = p.ID;
+  document.getElementById('IL').value = p.IL;
+  document.getElementById('M').value = p.M;
+  document.getElementById('x').value = p.x;
+  // toggle mode
+  if (p.mode !== mode) {
+    document.querySelector(`.mode-toggle button[data-mode="${p.mode}"]`).click();
+  } else {
+    update();
+  }
+}
+
+// ========= BOOT =========
+initCharts();
+wireUp();
+update();
+</script>
+
+</body>
+</html>
